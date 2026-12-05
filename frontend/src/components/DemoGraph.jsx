@@ -140,10 +140,10 @@ export default function DemoGraph() {
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        ctx.fillStyle = '#f9fafb';
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
         ctx.textAlign = 'center';
-        ctx.font = '12px sans-serif';
-        ctx.fillText(node.name, node.x, node.y + nodeRad + 14);
+        ctx.font = '600 11px Inter, system-ui, sans-serif';
+        ctx.fillText(node.name, node.x, node.y + nodeRad + 15);
       });
 
       animationFrame = requestAnimationFrame(draw);
@@ -186,10 +186,18 @@ export default function DemoGraph() {
   }, []);
 
   return (
-    <div className="w-full h-[500px] bg-[#030712] relative overflow-hidden flex flex-col items-center justify-center border border-border rounded-2xl shadow-xl">
-      <div className="absolute top-4 left-4 z-10 px-3 py-1 bg-surface border border-border rounded-full text-xs text-muted flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-        Live Demo — Watch the graph build
+    <div
+      className="w-full h-full min-h-[360px] relative overflow-hidden flex flex-col items-center justify-center rounded-2xl"
+      style={{
+        backgroundColor: '#030712',
+        backgroundImage:
+          'radial-gradient(circle at 50% 45%, rgba(30, 41, 59, 0.28) 0%, rgba(3, 7, 18, 0.96) 72%), radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
+        backgroundSize: '100% 100%, 24px 24px',
+      }}
+    >
+      <div className="absolute top-3.5 left-3.5 z-10 px-3 py-1 bg-gray-900/85 backdrop-blur-md border border-gray-700/80 rounded-full text-[11px] text-gray-300 flex items-center gap-2 shadow-lg">
+        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Live SSE Stream · Entity Graph</span>
       </div>
       <canvas ref={canvasRef} className="w-full h-full" style={{ display: 'block' }} />
     </div>
