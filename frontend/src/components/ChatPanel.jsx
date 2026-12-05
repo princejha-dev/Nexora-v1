@@ -136,34 +136,37 @@ export default function ChatPanel() {
   };
 
   return (
-    <div className="flex flex-col h-full w-full max-w-4xl mx-auto border-x border-border bg-[#0a0a0a]">
+    <div className="flex flex-col h-full w-full min-w-0 bg-[#0a0a0a] overflow-hidden">
       {/* HEADER */}
-      <div className="px-5 py-3.5 border-b border-border bg-surface shrink-0 flex items-center justify-between">
-        <div>
-          <h2 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
-            <Sparkles size={17} className="text-accent" />
-            Investigation Assistant
-          </h2>
-          <p className="text-xs text-muted mt-0.5">
-            Graph-enriched RAG across entities, findings, and source documents.
-          </p>
+      <div className="px-4 md:px-6 py-3.5 border-b border-border bg-surface shrink-0">
+        <div className="w-full flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
+              <Sparkles size={17} className="text-accent shrink-0" />
+              <span className="truncate">Investigation Assistant</span>
+            </h2>
+            <p className="text-xs text-muted mt-0.5 truncate">
+              Graph-enriched RAG across entities, findings, and source documents.
+            </p>
+          </div>
+          {messages.length > 0 && (
+            <button
+              onClick={() => clearChatHistory(activeProject.id)}
+              title="Clear chat history"
+              className="shrink-0 flex items-center gap-1.5 text-xs text-muted hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-white/5 border border-transparent hover:border-border transition-colors"
+            >
+              <Trash2 size={14} />
+              <span className="hidden sm:inline">Clear</span>
+            </button>
+          )}
         </div>
-        {messages.length > 0 && (
-          <button
-            onClick={() => clearChatHistory(activeProject.id)}
-            title="Clear chat history"
-            className="flex items-center gap-1.5 text-xs text-muted hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-white/5 border border-transparent hover:border-border transition-colors"
-          >
-            <Trash2 size={14} />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
-        )}
       </div>
 
       {/* MESSAGES */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
+      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 md:p-6">
+        <div className="w-full space-y-5 min-w-0">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-muted gap-3 px-4">
+          <div className="min-h-[55vh] flex flex-col items-center justify-center text-center text-muted gap-3 px-4">
             <div className="w-14 h-14 rounded-2xl bg-surface border border-border flex items-center justify-center shadow-lg">
               <Bot size={28} className="text-accent" />
             </div>
@@ -190,7 +193,7 @@ export default function ChatPanel() {
             if (msg.role === 'ai' && !msg.content) return null;
 
             return (
-              <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start group'}`}>
+              <div key={i} className={`flex gap-3 min-w-0 w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start group'}`}>
                 {msg.role === 'ai' && (
                   <div className="w-8 h-8 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0 mt-0.5">
                     <Bot size={16} className="text-accent" />
@@ -198,7 +201,7 @@ export default function ChatPanel() {
                 )}
 
                 <div
-                  className={`relative px-4 py-3 rounded-2xl max-w-[85%] shadow-sm ${
+                  className={`relative min-w-0 px-4 py-3 rounded-2xl max-w-[85%] overflow-hidden shadow-sm ${
                     msg.role === 'user'
                       ? 'bg-accent text-black font-medium text-sm leading-relaxed rounded-tr-sm'
                       : 'bg-surface/90 border border-border text-gray-200 rounded-tl-sm'
@@ -206,7 +209,7 @@ export default function ChatPanel() {
                 >
                   {msg.role === 'ai' ? (
                     <>
-                      <MarkdownMessage content={msg.content} className="text-sm" />
+                      <MarkdownMessage content={msg.content} className="text-sm min-w-0" />
                       <div className="flex justify-end mt-2 pt-1.5 border-t border-white/5 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => handleCopy(msg.content, i)}
@@ -253,17 +256,18 @@ export default function ChatPanel() {
           </div>
         )}
         <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {/* INPUT */}
-      <div className="p-4 border-t border-border bg-surface">
-        <form onSubmit={handleSend} className="relative flex items-center">
+      <div className="p-4 md:px-6 border-t border-border bg-surface shrink-0">
+        <form onSubmit={handleSend} className="relative flex items-center w-full">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="e.g., Explain the relationship between Offshore Holdings and Raj Mehta..."
-            className="w-full bg-background border border-border rounded-xl pl-4 pr-12 py-4 text-white focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all font-medium"
+            className="w-full min-w-0 bg-background border border-border rounded-xl pl-4 pr-12 py-3.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all font-medium"
           />
           <button 
             type="submit" 
