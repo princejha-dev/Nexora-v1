@@ -223,7 +223,12 @@ async def run_pipeline(
         await _update_project_status(project_id, "drafting")
         await safe_emit("progress", {"percent": 90})
 
-        story = await narrative_agent.run(entities=entities, findings=verified_findings, context=project_description, emit=safe_emit)
+        doc_excerpts = "\n\n".join(c["content"] for c in all_chunks[:6])
+        narrative_context = (
+            f"PROJECT DESCRIPTION:\n{project_description}\n\nDOCUMENT EXCERPTS:\n{doc_excerpts}"
+            if doc_excerpts else project_description
+        )
+        story = await narrative_agent.run(entities=entities, findings=verified_findings, context=narrative_context, emit=safe_emit)
 
         # Save story draft
         try:

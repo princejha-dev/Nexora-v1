@@ -1,16 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
 import useStore from '../store/useStore';
 import api from '../lib/api';
-import { Send, User, Bot, Loader2 } from 'lucide-react';
+import { Send, User, Bot, Loader2, Copy, Check, Trash2, Sparkles } from 'lucide-react';
+import MarkdownMessage from './MarkdownMessage';
+
+const SUGGESTED_PROMPTS = [
+  'Summarize the key entities and their roles',
+  'Are there any suspicious patterns or red flags?',
+  'List all financial figures or transactions found',
+];
 
 export default function ChatPanel() {
   const activeProject = useStore((state) => state.activeProject);
   const chatHistory = useStore((state) => state.chatHistory);
   const addChatMessage = useStore((state) => state.addChatMessage);
   const updateLastMessage = useStore((state) => state.updateLastMessage);
+  const clearChatHistory = useStore((state) => state.clearChatHistory);
   
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState(null);
   const messagesEndRef = useRef(null);
 
   const messages = (activeProject && chatHistory[activeProject.id]) ? chatHistory[activeProject.id] : [];
@@ -21,13 +30,12 @@ export default function ChatPanel() {
 
   if (!activeProject) return null;
 
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || !activeProject?.id) return;
-    
-    const userMsg = { role: 'user', content: input.trim() };
+  const sendMessage = async (textToSend) => {
+    const currentInput = textToSend.trim();
+    if (!currentInput || !activeProject?.id || loading) return;
+
+    const userMsg = { role: 'user', content: currentInput };
     addChatMessage(activeProject.id, userMsg);
-    const currentInput = input.trim();
     setInput('');
     setLoading(true);
     
@@ -63,6 +71,10 @@ export default function ChatPanel() {
           })
         }
       );
+
+      if (!response.ok || !response.body) {
+        throw new Error(`HTTP ${response.status}`);
+      }
 
       // Handle SSE streaming response
       const reader = response.body.getReader();
@@ -110,72 +122,122 @@ export default function ChatPanel() {
     }
   };
 
+  const handleSend = (e) => {
+    e.preventDefault();
+    sendMessage(input);
+  };
+
+  const handleCopy = async (text, idx) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 1500);
+    } catch {}
+  };
+
   return (
     <div className="flex flex-col h-full w-full max-w-4xl mx-auto border-x border-border bg-[#0a0a0a]">
       {/* HEADER */}
-      <div className="p-4 border-b border-border bg-surface shrink-0 flex flex-col justify-center">
-        <h2 className="text-lg font-bold text-white">Investigation Assistant</h2>
-        <p className="text-xs text-muted mt-1">Ask questions about the findings and underlying document context.</p>
+      <div className="px-5 py-3.5 border-b border-border bg-surface shrink-0 flex items-center justify-between">
+        <div>
+          <h2 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
+            <Sparkles size={17} className="text-accent" />
+            Investigation Assistant
+          </h2>
+          <p className="text-xs text-muted mt-0.5">
+            Graph-enriched RAG across entities, findings, and source documents.
+          </p>
+        </div>
+        {messages.length > 0 && (
+          <button
+            onClick={() => clearChatHistory(activeProject.id)}
+            title="Clear chat history"
+            className="flex items-center gap-1.5 text-xs text-muted hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-white/5 border border-transparent hover:border-border transition-colors"
+          >
+            <Trash2 size={14} />
+            <span className="hidden sm:inline">Clear</span>
+          </button>
+        )}
       </div>
 
       {/* MESSAGES */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-muted gap-4">
-            <Bot size={48} className="opacity-50" />
-            <p>I am the Investigation RAG Assistant.</p>
-            <p className="text-sm">Ask me to summarize documents, find specific transactions, or search for entities.</p>
+          <div className="h-full flex flex-col items-center justify-center text-center text-muted gap-3 px-4">
+            <div className="w-14 h-14 rounded-2xl bg-surface border border-border flex items-center justify-center shadow-lg">
+              <Bot size={28} className="text-accent" />
+            </div>
+            <div>
+              <p className="text-white font-semibold text-sm">Investigation RAG Assistant</p>
+              <p className="text-xs text-muted mt-1 max-w-md">
+                Ask questions about entities, relationships, detected anomalies, or specific facts inside your uploaded files.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 mt-2 max-w-lg">
+              {SUGGESTED_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  onClick={() => sendMessage(prompt)}
+                  className="text-xs px-3 py-2 rounded-xl bg-surface hover:bg-white/10 border border-border hover:border-accent/40 text-gray-300 hover:text-white transition-all"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           messages.map((msg, i) => {
             if (msg.role === 'ai' && !msg.content) return null;
-            
-            return (
-            <div key={i} className={`flex gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              
-              {msg.role === 'ai' && (
-                <div className="w-8 h-8 rounded-lg bg-surface border border-border flex items-center justify-center shrink-0">
-                  <Bot size={16} className="text-accent" />
-                </div>
-              )}
 
-              <div className={`px-5 py-3.5 rounded-2xl max-w-[85%] shadow-sm ${
-                msg.role === 'user' 
-                  ? 'bg-accent text-black font-medium leading-relaxed' 
-                  : 'bg-surface border border-border text-gray-200 break-words'
-              }`}>
-                {msg.role === 'ai' ? (
-                  <div className="text-sm leading-relaxed space-y-2">
-                    {msg.content
-                      .split('\n')
-                      .filter(line => line !== undefined)
-                      .map((line, i) => {
-                        if (line.trim() === '') return (
-                          <div key={i} className="h-2" />
-                        );
-                        if (line.trim().startsWith('- ')) return (
-                          <div key={i} className="flex gap-2">
-                            <span className="text-yellow-400 mt-0.5">•</span>
-                            <span className="break-words">{line.trim().slice(2)}</span>
-                          </div>
-                        );
-                        return <p key={i} className="break-words">{line}</p>;
-                      })
-                    }
+            return (
+              <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start group'}`}>
+                {msg.role === 'ai' && (
+                  <div className="w-8 h-8 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0 mt-0.5">
+                    <Bot size={16} className="text-accent" />
                   </div>
-                ) : (
-                  <div className="break-words">
-                    {msg.content}
+                )}
+
+                <div
+                  className={`relative px-4 py-3 rounded-2xl max-w-[85%] shadow-sm ${
+                    msg.role === 'user'
+                      ? 'bg-accent text-black font-medium text-sm leading-relaxed rounded-tr-sm'
+                      : 'bg-surface/90 border border-border text-gray-200 rounded-tl-sm'
+                  }`}
+                >
+                  {msg.role === 'ai' ? (
+                    <>
+                      <MarkdownMessage content={msg.content} className="text-sm" />
+                      <div className="flex justify-end mt-2 pt-1.5 border-t border-white/5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => handleCopy(msg.content, i)}
+                          className="inline-flex items-center gap-1 text-[11px] text-gray-400 hover:text-white px-2 py-0.5 rounded hover:bg-white/5 transition-colors"
+                          title="Copy response"
+                        >
+                          {copiedIdx === i ? (
+                            <>
+                              <Check size={12} className="text-green-400" />
+                              <span className="text-green-400">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="break-words whitespace-pre-wrap">{msg.content}</div>
+                  )}
+                </div>
+
+                {msg.role === 'user' && (
+                  <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <User size={16} className="text-white" />
                   </div>
                 )}
               </div>
-
-              {msg.role === 'user' && (
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-                  <User size={16} className="text-white" />
-                </div>
-              )}
-            </div>
             );
           })
         )}
