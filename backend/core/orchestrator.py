@@ -59,7 +59,7 @@ async def _save_entities(project_id: str, entities: list[dict], emit: Optional[C
                         "description": entity.get("description", ""),
                         "suspicion_score": entity.get("suspicion_score", 0)
                     })
-                    await asyncio.sleep(0.4)
+                    await asyncio.sleep(0.15)
         except Exception as e:
             logger.error(f"Failed to save entity '{entity['name']}': {e}")
     return name_to_id
@@ -67,10 +67,13 @@ async def _save_entities(project_id: str, entities: list[dict], emit: Optional[C
 
 async def _save_relationships(project_id: str, relationships: list[dict], name_to_id: dict, emit: Optional[Callable] = None):
     """Save relationships to DB using entity name→id mapping, emitting each edge via SSE."""
+    name_to_id_lower = {k.strip().lower(): v for k, v in name_to_id.items()}
     for rel in relationships:
         try:
-            entity_a_id = name_to_id.get(rel.get("entity_a"))
-            entity_b_id = name_to_id.get(rel.get("entity_b"))
+            name_a = (rel.get("entity_a") or "").strip()
+            name_b = (rel.get("entity_b") or "").strip()
+            entity_a_id = name_to_id.get(name_a) or name_to_id_lower.get(name_a.lower())
+            entity_b_id = name_to_id.get(name_b) or name_to_id_lower.get(name_b.lower())
             if not entity_a_id or not entity_b_id:
                 continue
             row = {
@@ -87,7 +90,7 @@ async def _save_relationships(project_id: str, relationships: list[dict], name_t
                     "target": entity_b_id,
                     "label": row["relation_label"]
                 })
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(0.1)
         except Exception as e:
             logger.error(f"Failed to save relationship: {e}")
 

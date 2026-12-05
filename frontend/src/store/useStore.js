@@ -12,15 +12,23 @@ const useStore = create(
   setProjects: (projects) => set({ projects }),
   fetchProjects: async () => {
     try {
-      const res = await api.get('/api/projects');
+      const res = await api.get('/api/projects/');
       set({ projects: res.data });
+      return res.data;
     } catch (err) {
       console.error('fetchProjects failed:', err);
+      return [];
     }
   },
 
   activeProject: null,
   setActiveProject: (project) => set({ activeProject: project }),
+  updateProjectStatus: (projectId, status) => set((state) => ({
+    projects: state.projects.map(p => p.id === projectId ? { ...p, status } : p),
+    activeProject: state.activeProject?.id === projectId
+      ? { ...state.activeProject, status }
+      : state.activeProject,
+  })),
 
   graphData: { nodes: [], links: [] },
   setGraphData: (data) => set({ graphData: data }),
@@ -30,10 +38,12 @@ const useStore = create(
     return { graphData: { ...state.graphData, nodes: [...state.graphData.nodes, node] } };
   }),
   addEdge: (edge) => set((state) => {
-    // Basic deduplication
-    const exists = state.graphData.links.find(e => 
-      e.source === edge.source && e.target === edge.target && e.label === edge.label
-    );
+    // Normalize source/target since ForceGraph2D mutates link endpoints into node objects
+    const exists = state.graphData.links.find(e => {
+      const src = typeof e.source === 'object' ? e.source?.id : e.source;
+      const tgt = typeof e.target === 'object' ? e.target?.id : e.target;
+      return src === edge.source && tgt === edge.target && e.label === edge.label;
+    });
     if (exists) return state;
     return { graphData: { ...state.graphData, links: [...state.graphData.links, edge] } };
   }),

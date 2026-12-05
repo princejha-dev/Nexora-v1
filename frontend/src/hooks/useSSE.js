@@ -15,10 +15,12 @@ const NODE_COLORS = {
 export default function useSSE(projectId) {
   const addNode = useStore((state) => state.addNode);
   const addEdge = useStore((state) => state.addEdge);
+  const setGraphData = useStore((state) => state.setGraphData);
   const addAgentMessage = useStore((state) => state.addAgentMessage);
   const setPipelineProgress = useStore((state) => state.setPipelineProgress);
   const setCurrentStage = useStore((state) => state.setCurrentStage);
   const fetchProjects = useStore((state) => state.fetchProjects);
+  const updateProjectStatus = useStore((state) => state.updateProjectStatus);
   
   const abortControllerRef = useRef(null);
 
@@ -42,6 +44,7 @@ export default function useSSE(projectId) {
         'Authorization': `Bearer ${token}`
       },
       signal: abortControllerRef.current.signal,
+      openWhenHidden: true,
       async onopen(res) {
         if (res.ok && res.status === 200) {
           console.log('SSE Pipeline Connected');
@@ -101,13 +104,35 @@ export default function useSSE(projectId) {
             break;
 
           case 'complete':
+            updateProjectStatus(projectId, 'complete');
             fetchProjects(); // refresh projects to show complete state
             setCurrentStage(projectId, 'Verification Complete');
             setPipelineProgress(100);
             if (msg.message) addAgentMessage(projectId, { agent: 'system', message: msg.message, timestamp: new Date() });
+            // Safety net: if live nodes were missed, load full graph once on completion
+            if (useStore.getState().graphData.nodes.length === 0) {
+              api.get(`/api/projects/${projectId}/graph`).then((graphRes) => {
+                const nodes = (graphRes.data.entities || graphRes.data.nodes || []).map((e) => ({
+                  id: e.id,
+                  name: e.name,
+                  type: e.type,
+                  description: e.description || '',
+                  suspicion_score: e.suspicion_score || 0,
+                  color: NODE_COLORS[e.type] || '#ffffff',
+                  val: (e.suspicion_score || 0) > 6 ? 2.5 : 1.2,
+                }));
+                const links = (graphRes.data.relationships || graphRes.data.links || []).map((r) => ({
+                  source: r.entity_a_id || r.source,
+                  target: r.entity_b_id || r.target,
+                  label: r.relation_label || r.label || '',
+                }));
+                if (nodes.length > 0) setGraphData({ nodes, links });
+              }).catch(() => {});
+            }
             break;
 
           case 'error':
+            updateProjectStatus(projectId, 'error');
             addAgentMessage(projectId, { 
               agent: 'system', 
               message: `ERROR: ${msg.message}`, 

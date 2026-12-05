@@ -145,7 +145,7 @@ export default function FindingsPanel() {
                   <div className="w-16 h-16 border-4 border-accent/20 rounded-full"></div>
                   <div className="w-16 h-16 border-4 border-accent border-t-transparent rounded-full animate-spin absolute inset-0"></div>
                 </div>
-                <p className="text-sm text-center px-4">LLaMA 3.3 70B is analyzing findings and structuring the draft narrative...</p>
+                <p className="text-sm text-center px-4">GPT-OSS 120B is analyzing findings and structuring the draft narrative...</p>
              </div>
           ) : narrative ? (
             <div className="prose prose-invert prose-yellow max-w-none">

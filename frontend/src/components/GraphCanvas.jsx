@@ -113,6 +113,11 @@ export default function GraphCanvas() {
     // Center force keeps whole graph anchored to middle
     fg.d3Force('center')?.strength(0.4);
 
+    // Keep live-streamed nodes framed in view as they arrive
+    const timer = setTimeout(() => {
+      fgRef.current?.zoomToFit(400, 80);
+    }, 350);
+    return () => clearTimeout(timer);
   }, [graphData.nodes.length]);
 
   const handleNodeClick = useCallback((node) => {
@@ -169,11 +174,10 @@ export default function GraphCanvas() {
         ref={fgRef}
         width={dimensions.width}
         height={dimensions.height}
-        graphData={{ 
-          nodes: graphData.nodes, 
-          links: graphData.links 
-        }}
+        graphData={graphData}
         nodeCanvasObject={(node, ctx, globalScale) => {
+          if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+
           // Increase base radius by roughly 1.5x to make nodes bigger
           const radius = node.val ? 9 * node.val : 9;
 
@@ -205,6 +209,7 @@ export default function GraphCanvas() {
           ctx.fillText(node.name || '', node.x, node.y + radius + 4);
         }}
         nodePointerAreaPaint={(node, color, ctx) => {
+          if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
           ctx.fillStyle = color;
           ctx.beginPath();
           const radius = node.val ? 9 * node.val : 9;
@@ -220,8 +225,8 @@ export default function GraphCanvas() {
         linkDirectionalArrowColor={() => 'rgba(255,255,255,0.35)'}
         linkLabel={(link) => link.label || ''}
         onEngineStop={() => {
-          // Only zoom out automatically the first time the physics settle
-          if (!initialZoomDone.current) {
+          // Only zoom out automatically once nodes exist and physics settle
+          if (!initialZoomDone.current && graphData.nodes.length > 0) {
             fgRef.current?.zoomToFit(500, 80);
             initialZoomDone.current = true;
           }

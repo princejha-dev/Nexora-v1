@@ -25,7 +25,7 @@ import re
 import logging
 from typing import Optional
 
-import fitz  # PyMuPDF
+import pymupdf  # PyMuPDF
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 logger = logging.getLogger(__name__)
@@ -65,19 +65,22 @@ def parse_pdf(content: bytes) -> str:
         RuntimeError: If PyMuPDF fails to open the PDF.
     """
     try:
-        doc = fitz.open(stream=content, filetype="pdf")
+        doc = pymupdf.open(stream=content, filetype="pdf")
     except Exception as e:
         logger.error(f"Failed to open PDF: {e}")
         raise RuntimeError(f"Could not open PDF file: {e}") from e
 
     pages_text = []
-    for page_num, page in enumerate(doc, start=1):
-        text = page.get_text("text")
-        if text.strip():
-            pages_text.append(text)
-            logger.debug(f"PDF page {page_num}: extracted {len(text)} chars")
-
-    doc.close()
+    page_count = 0
+    try:
+        page_count = len(doc)
+        for page_num, page in enumerate(doc, start=1):
+            text = page.get_text("text")
+            if text.strip():
+                pages_text.append(text)
+                logger.debug(f"PDF page {page_num}: extracted {len(text)} chars")
+    finally:
+        doc.close()
 
     if not pages_text:
         logger.warning("PDF contained no extractable text")
@@ -90,7 +93,7 @@ def parse_pdf(content: bytes) -> str:
     cleaned = _clean_text(full_text)
 
     logger.info(
-        f"PDF parsed: {len(doc)} pages, {len(cleaned)} chars after cleaning"
+        f"PDF parsed: {page_count} pages, {len(cleaned)} chars after cleaning"
     )
 
     return cleaned

@@ -13,7 +13,10 @@ export default function UploadModal({ isOpen, onClose }) {
   const fileInputRef = useRef(null);
 
   const fetchProjects = useStore((state) => state.fetchProjects);
-  // We will just reload window for simplicity in hackathon, or handle gracefully in parent
+  const setActiveProject = useStore((state) => state.setActiveProject);
+  const setActiveTab = useStore((state) => state.setActiveTab);
+  const setPipelineProgress = useStore((state) => state.setPipelineProgress);
+  const clearAgentMessages = useStore((state) => state.clearAgentMessages);
 
   if (!isOpen) return null;
 
@@ -22,7 +25,8 @@ export default function UploadModal({ isOpen, onClose }) {
     
     // Validate
     const valid = selectedFiles.filter(f => {
-      const isPdfOrTxt = f.type === 'application/pdf' || f.type === 'text/plain' || f.name.endsWith('.txt');
+      const lower = f.name.toLowerCase();
+      const isPdfOrTxt = f.type === 'application/pdf' || f.type === 'text/plain' || lower.endsWith('.txt') || lower.endsWith('.pdf');
       const isUnder10MB = f.size <= 10 * 1024 * 1024;
       return isPdfOrTxt && isUnder10MB;
     });
@@ -61,11 +65,28 @@ export default function UploadModal({ isOpen, onClose }) {
     files.forEach(f => formData.append('files', f));
 
     try {
-      await api.post('/api/projects/', formData, {
+      const { data } = await api.post('/api/projects/', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      // Force reload to get fresh projects list and start streaming via selected project
-      window.location.reload();
+      const projectId = data.project_id;
+      const list = await fetchProjects();
+      const created = list.find(p => p.id === projectId) || {
+        id: projectId,
+        name,
+        description,
+        status: 'pending',
+        entity_count: 0,
+        finding_count: 0,
+      };
+      clearAgentMessages(projectId);
+      setPipelineProgress(0);
+      setActiveTab('graph');
+      setActiveProject(created);
+      setName('');
+      setDescription('');
+      setFiles([]);
+      setIsSubmitting(false);
+      onClose();
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to start investigation');
       setIsSubmitting(false);
